@@ -1,7 +1,11 @@
 #include "kernel/types.h"
 #include "kernel/stat.h"
 #include "user/user.h"
-
+#include "kernel/param.h"
+#include "kernel/spinlock.h"
+#include "kernel/riscv.h"
+#include "kernel/proc.h"
+//#include <stdio.h>
 /* Possible states of a thread: */
 #define FREE        0x0
 #define RUNNING     0x1
@@ -13,6 +17,7 @@
 
 struct thread {
   char       stack[STACK_SIZE]; /* the thread's stack */
+	struct context context;
   int        state;             /* FREE, RUNNING, RUNNABLE */
 };
 struct thread all_thread[MAX_THREAD];
@@ -55,11 +60,15 @@ thread_schedule(void)
   if (current_thread != next_thread) {         /* switch threads?  */
     next_thread->state = RUNNING;
     t = current_thread;
-    current_thread = next_thread;
+    current_thread = next_thread;  //prepare for reaching here after very first 
     /* YOUR CODE HERE
      * Invoke thread_switch to switch from t to next_thread:
      * thread_switch(??, ??);
      */
+		//if (next_thread == all_thread && next_thread->)
+		//t->state = RUNNABLE;
+		//printf("switch from %d to %d\n", t - all_thread, next_thread - all_thread);
+		thread_switch((uint64)&t->context, (uint64)&next_thread->context);
   } else
     next_thread = 0;
 }
@@ -70,15 +79,29 @@ thread_create(void (*func)())
   struct thread *t;
 
   for (t = all_thread; t < all_thread + MAX_THREAD; t++) {
-    if (t->state == FREE) break;
+    if (t->state == FREE){
+			//printf("dbg: t: %d\n", t - all_thread);
+			break;
+		}	
   }
-  t->state = RUNNABLE;
+  t->state = RUNNING;
   // YOUR CODE HERE
+	memset(&t->context, 0, sizeof(t->context));
+	t->context.ra = (uint64)func;
+	t->context.s0 = (uint64)t->stack;
+	t->context.sp = (uint64)t->stack + 8192;
+	struct thread * next_thread = t;
+	t = current_thread;
+	current_thread->state = RUNNABLE;
+	current_thread = next_thread;
+	thread_switch((uint64)&t->context, (uint64)&next_thread->context);
+	//func();
 }
 
 void 
 thread_yield(void)
 {
+	//printf("dbg: current_thread: %d\n", current_thread - all_thread);
   current_thread->state = RUNNABLE;
   thread_schedule();
 }
