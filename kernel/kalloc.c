@@ -42,7 +42,7 @@ kinit()
 void
 freerange(void *pa_start, void *pa_end)
 {
-	//push_off();
+	push_off();
 //	int id = cpuid();
 //	struct cpu * c = &cpus[id];
 	struct cpu * c = mycpu();
@@ -57,7 +57,7 @@ freerange(void *pa_start, void *pa_end)
 		 c->freelist = r;		 
 	}
 	//release(&c->kmem_lock);
-	//pop_off();
+	pop_off();
 }
 
 // Free the page of physical memory pointed at by pa,
@@ -71,9 +71,9 @@ kfree(void *pa)
   if(((uint64)pa % PGSIZE) != 0 || (char*)pa < end || (uint64)pa >= PHYSTOP)
     panic("kfree");
 
-	//push_off();
+	push_off();
 	struct cpu * c = mycpu();
-	//acquire(&c->kmem_lock);
+	acquire(&c->kmem_lock);
 
   struct run *r;
 
@@ -90,8 +90,8 @@ kfree(void *pa)
 	r->next = c->freelist;
 	c->freelist = r;
 
-	//release(&c->kmem_lock);
-	//pop_off();
+	release(&c->kmem_lock);
+	pop_off();
 //	printf("kfree\n");
 }
 
@@ -101,7 +101,7 @@ kfree(void *pa)
 void *
 kalloc(void)
 {	
-	//push_off();
+	push_off();
 	struct cpu * c = mycpu();
 	acquire(&c->kmem_lock);
 
@@ -145,8 +145,7 @@ kalloc(void)
 	}
 	release(&c->kmem_lock);
 
-	//pop_off();
-	//intr_on();
+	pop_off();
 	
 	if (r)
 		memset((char *)r, 5, PGSIZE);
